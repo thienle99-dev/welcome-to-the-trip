@@ -1,0 +1,13 @@
+{
+  "name": "Hẹn gặp bạn tại Đà Lạt",
+  "short_name": "Đà Lạt",
+  "description": "Chào mừng bạn đến với chuyến đi Đà Lạt.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f1e8",
+  "theme_color": "#f3f1e8",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

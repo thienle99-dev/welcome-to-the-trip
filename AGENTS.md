@@ -14,6 +14,7 @@ Single-page Đà Lạt trip invitation. Vue 3 + Vite + Tailwind v4 + canvas-conf
 - `src/App.vue` (~650 lines) — all state, timers, canvas leaf particles, and the whole template. `src/style.css` (~186 lines) — Tailwind import, `@theme` tokens, all keyframes.
 - Tailwind v4 via `@tailwindcss/vite`: no `tailwind.config.js`. Theme colors/fonts live in the `@theme` block in `src/style.css` (`pine-700`, `pine-950`, `cream`, `font-display`).
 - Background landscape is inline SVG in `App.vue` (sky, ridges, mist, pine pattern), not an image. `public/vf3-friends.png` is the car; `public/car.png` is unused.
+- Favicon: `public/favicon.svg` is the source; the PNG/ICO sizes are rendered from it via headless Chrome + `sips` (no ImageMagick here). Re-render all sizes if you change the SVG.
 
 ## Behavior quirks
 

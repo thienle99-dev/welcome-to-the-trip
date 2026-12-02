@@ -29,7 +29,7 @@ const carExcited = ref(false)
 const carBubbleLocked = ref(false)
 const colors = ['#245344', '#7ea58f', '#dbe8d8', '#f2d7bd', '#fffaf0', '#c9d9cc']
 const leafColors = ['#315e4c', '#667d3e', '#86a888', '#a9c5a5', '#496b48']
-const travelName = ref(new URLSearchParams(window.location.search).get('name')?.trim() || '')
+const travelName = ref((new URLSearchParams(window.location.search).get('name') || '').trim().slice(0, 40))
 const departureValue = new URLSearchParams(window.location.search).get('date') || new URLSearchParams(window.location.search).get('departure') || ''
 const departureAt = parseDepartureDate(departureValue)
 const countdown = ref(null)
@@ -65,7 +65,6 @@ let countdownInterval = 0
 let emitLeafBurst = () => {}
 let lastTrollAt = 0
 let lastPointerPosition = { x: 0, y: 0 }
-let removeRunawayListeners = () => {}
 
 function parseDepartureDate(value) {
   if (!value) return null
@@ -213,11 +212,15 @@ function evadeRefusal(event) {
   const now = Date.now()
   if (now - lastTrollAt < 300) return
   lastTrollAt = now
-  const pointer = event && event.detail !== 0 && Number.isFinite(event.clientX)
+  const isKeyboardActivation = event?.type === 'click' && event.detail === 0
+  const pointer = event && !isKeyboardActivation && Number.isFinite(event.clientX)
     ? { x: event.clientX, y: event.clientY }
     : lastPointerPosition
   lastPointerPosition = pointer
-  const button = event?.currentTarget || document.querySelector('.runaway-refusal, .refuse-button')
+  const eventTarget = event?.currentTarget
+  const button = eventTarget?.matches?.('.refuse-button')
+    ? eventTarget
+    : document.querySelector('.runaway-refusal, .invitation-actions .refuse-button')
   if (!button) return
 
   trolling.value += 1
@@ -244,7 +247,10 @@ function evadeRefusal(event) {
 }
 
 function handleRefusePointerEnter(event) {
-  if (event.pointerType === 'mouse') evadeRefusal(event)
+  if (event.pointerType === 'mouse') {
+    lastPointerPosition = { x: event.clientX, y: event.clientY }
+    evadeRefusal(event)
+  }
 }
 
 function handleRefusePointerMove(event) {
@@ -433,6 +439,18 @@ onMounted(() => {
   function handlePointerMove(event) {
     const now = performance.now()
     const point = pointFromEvent(event)
+    if (event.pointerType === 'mouse') {
+      lastPointerPosition = { x: event.clientX, y: event.clientY }
+      if (invitation.value) {
+        const refusal = document.querySelector('.runaway-refusal, .invitation-actions .refuse-button')
+        if (refusal) {
+          const bounds = refusal.getBoundingClientRect()
+          const dx = Math.max(bounds.left - event.clientX, 0, event.clientX - bounds.right)
+          const dy = Math.max(bounds.top - event.clientY, 0, event.clientY - bounds.bottom)
+          if (Math.hypot(dx, dy) <= 84) evadeRefusal(event)
+        }
+      }
+    }
     if (now - lastParallax > 28) {
       const bounds = scene.getBoundingClientRect()
       const shiftX = ((event.clientX - bounds.left) / bounds.width - 0.5) * 12
@@ -666,7 +684,7 @@ onBeforeUnmount(() => {
     <Transition name="screen-transition" mode="out-in">
     <section v-if="invitation" key="invitation" class="welcome invitation-screen relative z-10 flex w-full max-w-[590px] flex-col items-center text-center">
       <p class="eyebrow reveal reveal-1 mb-3">MỘT CHUYẾN ĐI ĐANG CHỜ</p>
-      <h1 class="invite-title reveal reveal-2 mb-4">Bạn có muốn đi Đà Lạt cùng tụi mình không?</h1>
+      <h1 class="invite-title reveal reveal-2 mb-4">{{ travelName ? `${travelName} ơi, bạn có muốn đi Đà Lạt cùng tụi mình không?` : 'Bạn có muốn đi Đà Lạt cùng tụi mình không?' }}</h1>
       <p class="description invitation-copy reveal reveal-3 max-w-[420px] text-sm leading-7 sm:text-base">Một chuyến đi, bốn người bạn và thật nhiều kỷ niệm.</p>
       <div class="invitation-actions reveal reveal-4">
         <button class="join-button" type="button" :style="{ '--join-scale': 1 + Math.min(trolling * 0.05, 0.25) }" @pointerdown.stop @click="handleJoin">Tham gia 💚</button>
