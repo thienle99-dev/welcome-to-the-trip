@@ -12,6 +12,9 @@ const squirrelJump = ref(false)
 const squirrelMessage = ref('')
 const squirrelPosition = ref({ left: '5%', bottom: '4%' })
 const squirrelVisit = ref(0)
+const ctaSpring = ref(false)
+const carExcited = ref(false)
+const carBubbleLocked = ref(false)
 const colors = ['#245344', '#7ea58f', '#dbe8d8', '#f2d7bd', '#fffaf0', '#c9d9cc']
 const leafColors = ['#315e4c', '#667d3e', '#86a888', '#a9c5a5', '#496b48']
 const travelName = ref(new URLSearchParams(window.location.search).get('name')?.trim() || '')
@@ -88,10 +91,44 @@ function celebrate(origin = 0.5) {
 }
 
 function handleReady() {
+  if (isReady.value) return
   isReady.value = true
+  ctaSpring.value = true
   celebrate(0.5)
   schedule(() => celebrate(0.32), 120)
   schedule(() => celebrate(0.68), 240)
+  schedule(() => { ctaSpring.value = false }, 240)
+
+  carExcited.value = true
+  carBubbleLocked.value = true
+  carBubble.value = 'Đà Lạt thẳng tiến!'
+  schedule(() => { carExcited.value = false }, 5600)
+  schedule(() => {
+    carBubbleLocked.value = false
+    carBubble.value = ''
+  }, 3600)
+
+  squirrelPosition.value = squirrelSpots[Math.floor(Math.random() * squirrelSpots.length)]
+  squirrelVisible.value = true
+  squirrelJump.value = false
+  squirrelVisit.value += 1
+  schedule(() => { squirrelJump.value = true }, 560)
+  schedule(() => { squirrelJump.value = false }, 1320)
+  schedule(() => { squirrelVisible.value = false }, 4400)
+}
+
+function handleCtaPointerMove(event) {
+  if (event.pointerType !== 'mouse' || isReady.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const bounds = event.currentTarget.getBoundingClientRect()
+  const x = Math.max(-5, Math.min(5, (event.clientX - bounds.left - bounds.width / 2) * 0.13))
+  const y = Math.max(-4, Math.min(4, (event.clientY - bounds.top - bounds.height / 2) * 0.13))
+  event.currentTarget.style.setProperty('--cta-magnet-x', `${x}px`)
+  event.currentTarget.style.setProperty('--cta-magnet-y', `${y}px`)
+}
+
+function resetCtaMagnet(event) {
+  event.currentTarget.style.setProperty('--cta-magnet-x', '0px')
+  event.currentTarget.style.setProperty('--cta-magnet-y', '0px')
 }
 
 function handleCarClick() {
@@ -100,7 +137,7 @@ function handleCarClick() {
   carBubble.value = 'Đi thôi!'
   schedule(() => { carBump.value = true }, 20)
   schedule(() => { carBump.value = false }, 520)
-  schedule(() => { carBubble.value = '' }, 2200)
+  schedule(() => { if (!carBubbleLocked.value) carBubble.value = '' }, 2200)
 }
 
 function handleSignClick() {
@@ -111,9 +148,9 @@ function handleSignClick() {
 
 function cycleCarBubbles() {
   schedule(() => {
-    carBubble.value = carBubbles[Math.floor(Math.random() * carBubbles.length)]
+    if (!carBubbleLocked.value) carBubble.value = carBubbles[Math.floor(Math.random() * carBubbles.length)]
     schedule(() => {
-      carBubble.value = ''
+      if (!carBubbleLocked.value) carBubble.value = ''
       cycleCarBubbles()
     }, 1900)
   }, 2600 + Math.random() * 4700)
@@ -417,7 +454,7 @@ onBeforeUnmount(() => {
     </button>
     <div v-if="signGreeting" class="sign-greeting" aria-hidden="true">Hẹn gặp ở Đà Lạt! 🌲</div>
 
-    <div class="car-track">
+    <div class="car-track" :class="{ 'car-excited': carExcited }">
       <div v-if="carBubble" class="car-bubble" aria-hidden="true">{{ carBubble }}</div>
       <svg class="car-wake car-wake-one" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C20 4 22 11 12 23 2 11 4 4 12 1Z" /></svg>
       <svg class="car-wake car-wake-two" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C20 4 22 11 12 23 2 11 4 4 12 1Z" /></svg>
@@ -481,10 +518,16 @@ onBeforeUnmount(() => {
       <p class="description reveal reveal-5 mt-5 max-w-[420px] text-sm leading-7 sm:text-base">Thành phố ngàn hoa đang chờ bạn. Hãy cùng nhau tạo nên những kỷ niệm tuyệt vời!</p>
       <p v-if="countdown" class="countdown reveal reveal-6" role="timer"><span>Khởi hành sau</span><strong>{{ countdown }}</strong></p>
 
-      <button class="ready-button reveal reveal-7 mt-8 inline-flex min-h-14 items-center justify-center gap-3 rounded-full px-7 text-sm font-semibold text-cream transition duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine-700 sm:px-8 sm:text-base" @click="handleReady">
-        <span>{{ isReady ? 'Hẹn gặp bạn tại Đà Lạt! 💚' : 'Sẵn sàng lên đường' }}</span>
-        <svg v-if="!isReady" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <button class="ready-button reveal reveal-7 mt-8 inline-flex min-h-14 items-center justify-center gap-3 rounded-full px-7 text-sm font-semibold text-cream transition duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine-700 sm:px-8 sm:text-base" :class="{ 'ready-confirmed': isReady, 'cta-spring': ctaSpring }" :aria-pressed="isReady" @pointermove="handleCtaPointerMove" @pointerleave="resetCtaMagnet" @click="handleReady">
+        <svg class="cta-leaf cta-leaf-one" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3C9 3 4 7 5 14c1 5 7 7 11 3 4-4 4-9 4-14ZM5 20c3-6 7-9 12-13" /></svg>
+        <svg class="cta-leaf cta-leaf-two" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3C9 3 4 7 5 14c1 5 7 7 11 3 4-4 4-9 4-14ZM5 20c3-6 7-9 12-13" /></svg>
+        <svg class="cta-leaf cta-leaf-three" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3C9 3 4 7 5 14c1 5 7 7 11 3 4-4 4-9 4-14ZM5 20c3-6 7-9 12-13" /></svg>
+        <Transition name="cta-switch" mode="out-in">
+          <span :key="isReady ? 'ready' : 'idle'" class="cta-copy">{{ isReady ? 'Đã sẵn sàng! ✓' : 'Sẵn sàng lên đường' }}</span>
+        </Transition>
+        <svg v-if="!isReady" class="cta-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
+      <Transition name="ready-note"><p v-if="isReady" class="ready-message" aria-live="polite">Hẹn gặp bạn tại Đà Lạt! 💚</p></Transition>
     </section>
     <div class="grain" aria-hidden="true"></div>
   </main>
