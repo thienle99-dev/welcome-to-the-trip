@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" role="img" aria-label="Đà Lạt">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#3d6f58" />
+      <stop offset="1" stop-color="#1d4232" />
+    </linearGradient>
+    <linearGradient id="tree" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf4" />
+      <stop offset="1" stop-color="#e9e4d2" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5" />
+  <circle cx="47.5" cy="15.5" r="5.2" fill="#f2d7bd" opacity="0.92" />
+  <path
+    d="M32 7.5 40.2 21h-4.4l9.2 13.2h-5.2L50 47.6H35.2V56h-6.4v-8.4H14L24.2 34.2h-5.2L28.2 21h-4.4Z"
+    fill="url(#tree)"
+  />
+  <ellipse cx="32" cy="53.5" rx="17" ry="1.6" fill="#fffaf0" opacity="0.16" />
+</svg>

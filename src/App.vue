@@ -3,6 +3,16 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import confetti from 'canvas-confetti'
 
 const isReady = ref(false)
+const invitation = ref(true)
+const success = ref(false)
+const trolling = ref(0)
+const celebrating = ref(false)
+const trollMessage = ref('')
+const runawayMode = ref(false)
+const runawayPosition = ref({ left: '50vw', top: '70vh' })
+const refusalEffect = ref('hop')
+const refusalAnimating = ref(false)
+const refusalVisit = ref(0)
 const carBump = ref(false)
 const heartBurstId = ref(0)
 const carBubble = ref('')
@@ -12,6 +22,8 @@ const squirrelJump = ref(false)
 const squirrelMessage = ref('')
 const squirrelPosition = ref({ left: '5%', bottom: '4%' })
 const squirrelVisit = ref(0)
+const squirrelSad = ref(false)
+const squirrelPushing = ref(false)
 const ctaSpring = ref(false)
 const carExcited = ref(false)
 const carBubbleLocked = ref(false)
@@ -23,6 +35,8 @@ const departureAt = parseDepartureDate(departureValue)
 const countdown = ref(null)
 const carBubbles = ['Đà Lạt ơi!', 'Đi thôi!', 'Lên đường nào!']
 const squirrelMessages = ['Chào bạn!', 'Đà Lạt đang chờ bạn!', 'Đi chơi thôi!']
+const trollMessages = ['Chậm quá rồi! 😂', 'Bắt được mình đi!', 'Nút này biết chạy nha!', 'Sóc không cho bấm đâu!', 'VF3 đang chờ bạn kìa!', 'Nút này có 100% khả năng né tránh!', 'Bạn chưa mỏi tay à?', 'Đà Lạt đang gọi tên bạn!']
+const refusalEffects = ['hop', 'spin', 'shrink', 'run', 'pine', 'squirrel', 'car']
 const squirrelSpots = [
   { left: '4%', bottom: '4%' },
   { left: '82%', bottom: '6%' },
@@ -48,6 +62,10 @@ let leafContext
 let leafFrame = 0
 let removeLeafListeners = () => {}
 let countdownInterval = 0
+let emitLeafBurst = () => {}
+let lastTrollAt = 0
+let lastPointerPosition = { x: 0, y: 0 }
+let removeRunawayListeners = () => {}
 
 function parseDepartureDate(value) {
   if (!value) return null
@@ -90,14 +108,18 @@ function celebrate(origin = 0.5) {
   })
 }
 
-function handleReady() {
-  if (isReady.value) return
-  isReady.value = true
-  ctaSpring.value = true
+function handleJoin() {
+  if (!invitation.value) return
+  invitation.value = false
+  success.value = true
+  celebrating.value = true
+  isReady.value = false
   celebrate(0.5)
   schedule(() => celebrate(0.32), 120)
   schedule(() => celebrate(0.68), 240)
-  schedule(() => { ctaSpring.value = false }, 240)
+  const bounds = document.querySelector('.scene').getBoundingClientRect()
+  emitLeafBurst(bounds.width / 2, bounds.height * 0.62, 14)
+  schedule(() => { celebrating.value = false }, 3000)
 
   carExcited.value = true
   carBubbleLocked.value = true
@@ -108,6 +130,8 @@ function handleReady() {
     carBubble.value = ''
   }, 3600)
 
+  squirrelSad.value = false
+  squirrelPushing.value = false
   squirrelPosition.value = squirrelSpots[Math.floor(Math.random() * squirrelSpots.length)]
   squirrelVisible.value = true
   squirrelJump.value = false
@@ -115,6 +139,138 @@ function handleReady() {
   schedule(() => { squirrelJump.value = true }, 560)
   schedule(() => { squirrelJump.value = false }, 1320)
   schedule(() => { squirrelVisible.value = false }, 4400)
+  scheduleSquirrel()
+}
+
+function handleReady() {
+  if (isReady.value || !success.value) return
+  isReady.value = true
+  ctaSpring.value = true
+  schedule(() => { ctaSpring.value = false }, 240)
+}
+
+function findRunawayPosition(pointer, button) {
+  const viewportWidth = window.innerWidth
+  const viewportHeight = window.innerHeight
+  const width = Math.min(button?.getBoundingClientRect().width || 150, viewportWidth - 24)
+  const height = Math.min(button?.getBoundingClientRect().height || 52, viewportHeight - 24)
+  const margin = 12
+  const maxX = Math.max(margin, viewportWidth - width - margin)
+  const maxY = Math.max(margin, viewportHeight - height - margin)
+  const blockers = [...document.querySelectorAll('.invite-title, .invitation-copy, .join-button, .troll-message')]
+    .map((element) => element.getBoundingClientRect())
+  let fallback = { x: margin, y: margin, score: -Infinity }
+
+  for (let attempt = 0; attempt < 180; attempt += 1) {
+    const x = margin + Math.random() * Math.max(0, maxX - margin)
+    const y = margin + Math.random() * Math.max(0, maxY - margin)
+    const box = { left: x, right: x + width, top: y, bottom: y + height }
+    const overlapsContent = blockers.some((blocker) =>
+      box.left < blocker.right + 14 && box.right > blocker.left - 14 &&
+      box.top < blocker.bottom + 14 && box.bottom > blocker.top - 14,
+    )
+    const pointerDistance = Math.hypot(x + width / 2 - pointer.x, y + height / 2 - pointer.y)
+    const score = pointerDistance + Math.min(...blockers.map((blocker) => {
+      const dx = Math.max(blocker.left - box.right, box.left - blocker.right, 0)
+      const dy = Math.max(blocker.top - box.bottom, box.top - blocker.bottom, 0)
+      return Math.hypot(dx, dy)
+    }), 0)
+    if (!overlapsContent && pointerDistance > 96) {
+      return { left: `${x}px`, top: `${y}px` }
+    }
+    if (!overlapsContent && score > fallback.score) fallback = { x, y, score }
+  }
+  return { left: `${fallback.x}px`, top: `${fallback.y}px` }
+}
+
+function triggerSquirrelTroll(button) {
+  const bounds = button.getBoundingClientRect()
+  const x = Math.max(8, Math.min(window.innerWidth - 90, bounds.left + bounds.width / 2 + 12))
+  const bottom = Math.max(8, window.innerHeight - bounds.top - 78)
+  squirrelSad.value = true
+  squirrelPushing.value = true
+  squirrelPosition.value = { left: `${x}px`, bottom: `${bottom}px` }
+  squirrelVisible.value = true
+  squirrelJump.value = false
+  squirrelVisit.value += 1
+  schedule(() => { squirrelPushing.value = false }, 900)
+  schedule(() => { squirrelSad.value = false; squirrelVisible.value = false }, 1800)
+}
+
+function triggerCarTroll() {
+  carExcited.value = true
+  carBubbleLocked.value = true
+  carBubble.value = 'VF3 đang chở nút đi!'
+  schedule(() => {
+    carExcited.value = false
+    carBubbleLocked.value = false
+    carBubble.value = ''
+  }, 1350)
+}
+
+function evadeRefusal(event) {
+  if (!invitation.value) return
+  const now = Date.now()
+  if (now - lastTrollAt < 300) return
+  lastTrollAt = now
+  const pointer = event && event.detail !== 0 && Number.isFinite(event.clientX)
+    ? { x: event.clientX, y: event.clientY }
+    : lastPointerPosition
+  lastPointerPosition = pointer
+  const button = event?.currentTarget || document.querySelector('.runaway-refusal, .refuse-button')
+  if (!button) return
+
+  trolling.value += 1
+  const messages = trollMessages.filter((message) => message !== trollMessage.value)
+  trollMessage.value = messages[Math.floor(Math.random() * messages.length)]
+  refusalEffect.value = refusalEffects[Math.floor(Math.random() * refusalEffects.length)]
+  const nextPosition = findRunawayPosition(pointer, button)
+  if (refusalEffect.value === 'squirrel') triggerSquirrelTroll(button)
+  if (refusalEffect.value === 'car') triggerCarTroll()
+
+  if (!runawayMode.value) {
+    runawayMode.value = true
+    runawayPosition.value = nextPosition
+    refusalVisit.value += 1
+    return
+  }
+
+  refusalAnimating.value = true
+  schedule(() => {
+    runawayPosition.value = nextPosition
+    refusalVisit.value += 1
+    refusalAnimating.value = false
+  }, 190)
+}
+
+function handleRefusePointerEnter(event) {
+  if (event.pointerType === 'mouse') evadeRefusal(event)
+}
+
+function handleRefusePointerMove(event) {
+  if (event.pointerType !== 'mouse') return
+  lastPointerPosition = { x: event.clientX, y: event.clientY }
+  const bounds = event.currentTarget.getBoundingClientRect()
+  const distance = Math.hypot(event.clientX - (bounds.left + bounds.width / 2), event.clientY - (bounds.top + bounds.height / 2))
+  if (distance <= 82) evadeRefusal(event)
+}
+
+function handleRefusePointerDown(event) {
+  if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+    event.preventDefault()
+    lastPointerPosition = { x: event.clientX, y: event.clientY }
+    evadeRefusal(event)
+  }
+}
+
+function handleRefuseClick(event) {
+  if (event.detail === 0) evadeRefusal(event)
+}
+
+function repositionRunawayButton() {
+  if (!runawayMode.value) return
+  const button = document.querySelector('.runaway-refusal')
+  if (button) runawayPosition.value = findRunawayPosition(lastPointerPosition, button)
 }
 
 function handleCtaPointerMove(event) {
@@ -161,6 +317,8 @@ function scheduleSquirrel() {
     squirrelPosition.value = squirrelSpots[Math.floor(Math.random() * squirrelSpots.length)]
     squirrelVisible.value = true
     squirrelJump.value = false
+    squirrelSad.value = false
+    squirrelPushing.value = false
     squirrelMessage.value = ''
     squirrelVisit.value += 1
     schedule(() => {
@@ -180,14 +338,12 @@ function handleSquirrelClick() {
 }
 
 onMounted(() => {
+  lastPointerPosition = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
   updateCountdown()
   if (departureAt) countdownInterval = window.setInterval(updateCountdown, 30000)
   cycleCarBubbles()
-  scheduleSquirrel()
-  schedule(() => {
-    celebrate(0.34)
-    schedule(() => celebrate(0.66), 180)
-  }, 450)
+  window.addEventListener('resize', repositionRunawayButton, { passive: true })
+  window.addEventListener('orientationchange', repositionRunawayButton, { passive: true })
 
   leafCanvas = document.querySelector('.leaf-layer')
   leafContext = leafCanvas.getContext('2d', { alpha: true })
@@ -266,6 +422,8 @@ onMounted(() => {
       particles.splice(0, particles.length - 100)
     }
   }
+
+  emitLeafBurst = (x, y, count = 12) => addTrail(x, y, count, true)
 
   function pointFromEvent(event) {
     const bounds = scene.getBoundingClientRect()
@@ -374,13 +532,16 @@ onBeforeUnmount(() => {
   window.cancelAnimationFrame(leafFrame)
   removeLeafListeners()
   window.clearInterval(countdownInterval)
+  window.removeEventListener('resize', repositionRunawayButton)
+  window.removeEventListener('orientationchange', repositionRunawayButton)
+  emitLeafBurst = () => {}
   for (const timer of scheduled) window.clearTimeout(timer)
   scheduled.clear()
 })
 </script>
 
 <template>
-  <main class="scene relative isolate flex min-h-[100svh] items-center justify-center overflow-hidden px-5 py-12 text-pine-950">
+  <main class="scene relative isolate flex min-h-[100svh] items-center justify-center overflow-hidden px-5 py-12 text-pine-950" :class="{ 'is-celebrating': celebrating }">
     <canvas class="leaf-layer" aria-hidden="true"></canvas>
     <div class="sun-glow" aria-hidden="true"></div>
     <svg class="landscape" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -454,7 +615,7 @@ onBeforeUnmount(() => {
     </button>
     <div v-if="signGreeting" class="sign-greeting" aria-hidden="true">Hẹn gặp ở Đà Lạt! 🌲</div>
 
-    <div class="car-track" :class="{ 'car-excited': carExcited }">
+    <div class="car-track" :class="{ 'car-excited': carExcited, 'car-foreground': success }">
       <div v-if="carBubble" class="car-bubble" aria-hidden="true">{{ carBubble }}</div>
       <svg class="car-wake car-wake-one" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C20 4 22 11 12 23 2 11 4 4 12 1Z" /></svg>
       <svg class="car-wake car-wake-two" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C20 4 22 11 12 23 2 11 4 4 12 1Z" /></svg>
@@ -467,8 +628,8 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div v-if="squirrelVisible" :key="squirrelVisit" class="squirrel-scene squirrel-visible" :style="squirrelPosition">
-      <button class="squirrel-button" :class="{ 'squirrel-jump': squirrelJump }" type="button" aria-label="Chú sóc rừng Đà Lạt — bấm để nhận lời nhắn" @click="handleSquirrelClick">
+    <div v-if="squirrelVisible" :key="squirrelVisit" class="squirrel-scene squirrel-visible" :class="{ 'squirrel-invitation-push': squirrelPushing }" :style="squirrelPosition">
+      <button class="squirrel-button" :class="{ 'squirrel-jump': squirrelJump, 'squirrel-sad': squirrelSad, 'squirrel-pushing': squirrelPushing }" type="button" aria-label="Chú sóc rừng Đà Lạt — bấm để nhận lời nhắn" @click="handleSquirrelClick">
         <span v-if="squirrelMessage" class="squirrel-message">{{ squirrelMessage }}</span>
         <svg class="squirrel-art" viewBox="0 0 100 110" role="img" aria-label="Chú sóc chibi ló đầu sau gốc cây">
           <g class="squirrel-tail">
@@ -486,7 +647,9 @@ onBeforeUnmount(() => {
             <ellipse cx="68" cy="48" rx="2.5" ry="3.5" fill="#382f2a" />
             <circle cx="51" cy="47" r=".8" fill="#fff" /><circle cx="67" cy="47" r=".8" fill="#fff" />
             <path d="M58 55q3-4 6 0-3 4-6 0Z" fill="#805044" />
-            <path d="M59 60q3 3 6 0" fill="none" stroke="#805044" stroke-width="1.6" stroke-linecap="round" />
+            <path v-if="!squirrelSad" d="M59 60q3 3 6 0" fill="none" stroke="#805044" stroke-width="1.6" stroke-linecap="round" />
+            <path v-else d="M59 64q3-4 6 0" fill="none" stroke="#805044" stroke-width="1.6" stroke-linecap="round" />
+            <path v-if="squirrelSad" d="M47 58q2 6 0 9m29-9q-2 6 0 9" fill="none" stroke="#83b8ce" stroke-width="2" stroke-linecap="round" />
             <circle cx="45" cy="56" r="3" fill="#e79b8a" opacity=".7" /><circle cx="76" cy="56" r="3" fill="#e79b8a" opacity=".7" />
           </g>
           <path d="M39 71q-8 5-4 12 4 4 10 0M65 92q7 4 11-1" fill="none" stroke="#855438" stroke-width="3" stroke-linecap="round" />
@@ -500,7 +663,21 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <section class="welcome relative z-10 flex w-full max-w-[590px] flex-col items-center text-center">
+    <Transition name="screen-transition" mode="out-in">
+    <section v-if="invitation" key="invitation" class="welcome invitation-screen relative z-10 flex w-full max-w-[590px] flex-col items-center text-center">
+      <p class="eyebrow reveal reveal-1 mb-3">MỘT CHUYẾN ĐI ĐANG CHỜ</p>
+      <h1 class="invite-title reveal reveal-2 mb-4">Bạn có muốn đi Đà Lạt cùng tụi mình không?</h1>
+      <p class="description invitation-copy reveal reveal-3 max-w-[420px] text-sm leading-7 sm:text-base">Một chuyến đi, bốn người bạn và thật nhiều kỷ niệm.</p>
+      <div class="invitation-actions reveal reveal-4">
+        <button class="join-button" type="button" :style="{ '--join-scale': 1 + Math.min(trolling * 0.05, 0.25) }" @pointerdown.stop @click="handleJoin">Tham gia 💚</button>
+        <button v-if="!runawayMode" class="refuse-button" type="button" aria-label="Không tham gia" @pointerenter="handleRefusePointerEnter" @pointermove="handleRefusePointerMove" @pointerdown="handleRefusePointerDown" @click="handleRefuseClick">
+          Không tham gia
+        </button>
+      </div>
+      <p class="troll-message" aria-live="polite">{{ trollMessage }}</p>
+    </section>
+
+    <section v-else-if="success" key="success" class="welcome relative z-10 flex w-full max-w-[590px] flex-col items-center text-center">
       <div class="check-wrap mb-7" aria-label="Tham gia thành công">
         <span class="check-halo"></span>
         <span class="check-circle">
@@ -529,6 +706,11 @@ onBeforeUnmount(() => {
       </button>
       <Transition name="ready-note"><p v-if="isReady" class="ready-message" aria-live="polite">Hẹn gặp bạn tại Đà Lạt! 💚</p></Transition>
     </section>
+    </Transition>
+    <button v-if="invitation && runawayMode" :key="refusalVisit" class="refuse-button runaway-refusal" :class="[`refusal-effect-${refusalEffect}`, { 'is-leaving': refusalAnimating }]" :style="runawayPosition" type="button" aria-label="Không tham gia" @pointerenter="handleRefusePointerEnter" @pointermove="handleRefusePointerMove" @pointerdown="handleRefusePointerDown" @click="handleRefuseClick">
+      Không tham gia
+      <svg v-if="refusalEffect === 'pine'" class="refusal-pine" viewBox="0 0 36 44" aria-hidden="true"><path d="m18 1 8 13h-5l10 13H5l10-13h-5Z" fill="#547653" /><path d="M16 27h4v16h-4z" fill="#76543a" /></svg>
+    </button>
     <div class="grain" aria-hidden="true"></div>
   </main>
 </template>
