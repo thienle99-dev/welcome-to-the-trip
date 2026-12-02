@@ -29,7 +29,7 @@ const carExcited = ref(false)
 const carBubbleLocked = ref(false)
 const colors = ['#245344', '#7ea58f', '#dbe8d8', '#f2d7bd', '#fffaf0', '#c9d9cc']
 const leafColors = ['#315e4c', '#667d3e', '#86a888', '#a9c5a5', '#496b48']
-const travelName = ref((new URLSearchParams(window.location.search).get('name') || '').trim().slice(0, 40))
+const travelName = ref((new URLSearchParams(window.location.search).get('name') || '').trim().slice(0, 32))
 const departureValue = new URLSearchParams(window.location.search).get('date') || new URLSearchParams(window.location.search).get('departure') || ''
 const departureAt = parseDepartureDate(departureValue)
 const countdown = ref(null)
@@ -148,7 +148,7 @@ function handleReady() {
   schedule(() => { ctaSpring.value = false }, 240)
 }
 
-function findRunawayPosition(pointer, button) {
+function findRunawayPosition(pointer, button, leaveSquirrelRoom = false) {
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
   const width = Math.min(button?.getBoundingClientRect().width || 150, viewportWidth - 24)
@@ -156,8 +156,9 @@ function findRunawayPosition(pointer, button) {
   const margin = 12
   const maxX = Math.max(margin, viewportWidth - width - margin)
   const maxY = Math.max(margin, viewportHeight - height - margin)
-  const blockers = [...document.querySelectorAll('.invite-title, .invitation-copy, .join-button, .troll-message')]
+  const blockers = [...document.querySelectorAll('.invitation-screen .eyebrow, .invite-title, .invitation-copy, .join-button, .troll-message')]
     .map((element) => element.getBoundingClientRect())
+  const contentPadding = leaveSquirrelRoom ? 68 : 14
   let fallback = { x: margin, y: margin, score: -Infinity }
 
   for (let attempt = 0; attempt < 180; attempt += 1) {
@@ -165,8 +166,8 @@ function findRunawayPosition(pointer, button) {
     const y = margin + Math.random() * Math.max(0, maxY - margin)
     const box = { left: x, right: x + width, top: y, bottom: y + height }
     const overlapsContent = blockers.some((blocker) =>
-      box.left < blocker.right + 14 && box.right > blocker.left - 14 &&
-      box.top < blocker.bottom + 14 && box.bottom > blocker.top - 14,
+      box.left < blocker.right + contentPadding && box.right > blocker.left - contentPadding &&
+      box.top < blocker.bottom + contentPadding && box.bottom > blocker.top - contentPadding,
     )
     const pointerDistance = Math.hypot(x + width / 2 - pointer.x, y + height / 2 - pointer.y)
     const score = pointerDistance + Math.min(...blockers.map((blocker) => {
@@ -182,10 +183,13 @@ function findRunawayPosition(pointer, button) {
   return { left: `${fallback.x}px`, top: `${fallback.y}px` }
 }
 
-function triggerSquirrelTroll(button) {
+function triggerSquirrelTroll(button, destination) {
   const bounds = button.getBoundingClientRect()
-  const x = Math.max(8, Math.min(window.innerWidth - 90, bounds.left + bounds.width / 2 + 12))
-  const bottom = Math.max(8, window.innerHeight - bounds.top - 78)
+  const destinationX = Number.parseFloat(destination.left)
+  const destinationY = Number.parseFloat(destination.top)
+  const x = Math.max(8, Math.min(window.innerWidth - 90, (Number.isFinite(destinationX) ? destinationX : bounds.left) - 55))
+  const top = Math.max(8, Math.min(window.innerHeight - 100, (Number.isFinite(destinationY) ? destinationY : bounds.top) - 20))
+  const bottom = Math.max(8, window.innerHeight - top - 90)
   squirrelSad.value = true
   squirrelPushing.value = true
   squirrelPosition.value = { left: `${x}px`, bottom: `${bottom}px` }
@@ -227,8 +231,8 @@ function evadeRefusal(event) {
   const messages = trollMessages.filter((message) => message !== trollMessage.value)
   trollMessage.value = messages[Math.floor(Math.random() * messages.length)]
   refusalEffect.value = refusalEffects[Math.floor(Math.random() * refusalEffects.length)]
-  const nextPosition = findRunawayPosition(pointer, button)
-  if (refusalEffect.value === 'squirrel') triggerSquirrelTroll(button)
+  const nextPosition = findRunawayPosition(pointer, button, refusalEffect.value === 'squirrel')
+  if (refusalEffect.value === 'squirrel') triggerSquirrelTroll(button, nextPosition)
   if (refusalEffect.value === 'car') triggerCarTroll()
 
   if (!runawayMode.value) {
