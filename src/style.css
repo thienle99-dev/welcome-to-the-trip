@@ -80,7 +80,7 @@ button { font: inherit; }
 .check-halo { position: absolute; inset: -6px; border: 1px solid #628c7470; border-radius: 50%; animation: halo 3s ease-out infinite; }
 .check-circle { display: grid; width: 58px; height: 58px; place-items: center; color: #fffaf0; border-radius: 50%; background: linear-gradient(145deg, #55826a, #285641); box-shadow: 0 9px 24px #2a5b4433, inset 0 1px #ffffff55; }
 .check-circle svg { width: 27px; height: 27px; stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw-check .65s .35s ease forwards; }
-.eyebrow { color: #658472; font-size: 10px; font-weight: 600; letter-spacing: .24em; }
+.eyebrow { color: #4f6b59; font-size: 10px; font-weight: 600; letter-spacing: .24em; }
 .intro { color: #557163; }
 .destination-wrap { position: relative; margin-top: 3px; line-height: 1; }
 .destination { display: block; color: #285641; font-family: var(--font-display); font-size: clamp(5rem, 14vw, 8rem); font-style: italic; font-weight: 500; letter-spacing: -.075em; line-height: 1.06; text-shadow: 0 3px 25px #fffdf044; animation: destination-in 1s .2s both; }
@@ -116,6 +116,14 @@ button { font: inherit; }
 .car-track.car-excited { animation-duration: 14s; }
 .car-excited .car-ride:not(.car-bump) { animation-duration: 720ms; }
 .invitation-screen { max-width: 660px; }
+.name-entry-screen { max-width: 560px; }
+.name-form { display: flex; width: min(100%, 340px); flex-direction: column; margin-top: 25px; text-align: left; }
+.name-label { margin: 0 0 8px 3px; color: #456652; font-size: 12px; font-weight: 600; }
+.name-input { width: 100%; min-height: 54px; padding: 0 16px; border: 1px solid #91a999; border-radius: 16px; outline: none; color: #173b2e; background: #fffaf0e8; box-shadow: 0 5px 16px #244b3912; font: inherit; font-size: 14px; transition: border-color 180ms ease, box-shadow 180ms ease; }
+.name-input::placeholder { color: #7d9284; }
+.name-input:focus { border-color: #315e4c; box-shadow: 0 0 0 3px #315e4c24, 0 5px 16px #244b3912; }
+.name-error { margin: 7px 2px 0; color: #8a5148; font-size: 11px; }
+.name-continue { width: 100%; min-height: 54px; gap: 10px; margin-top: 17px; }
 .invite-title { max-width: 610px; color: #173b2e; font-size: clamp(1.8rem, 5vw, 2.55rem); font-weight: 600; letter-spacing: -.045em; line-height: 1.22; }
 .invitation-actions { display: flex; width: 100%; max-width: 480px; align-items: center; justify-content: center; gap: 14px; margin-top: 31px; overflow: visible; }
 .join-button, .refuse-button { position: relative; display: inline-flex; min-height: 52px; align-items: center; justify-content: center; border-radius: 999px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -134,7 +142,7 @@ button { font: inherit; }
 .runaway-refusal.refusal-effect-squirrel:not(.is-leaving) { animation: refusal-squirrel 430ms ease-in-out both; }
 .runaway-refusal.refusal-effect-car:not(.is-leaving) { animation: refusal-car 480ms cubic-bezier(.2,.8,.25,1) both; }
 .refusal-pine { position: absolute; z-index: 2; right: -8px; bottom: -13px; width: 32px; height: 40px; pointer-events: none; filter: drop-shadow(0 2px 2px #183c2b33); animation: pine-pop 480ms ease-out both; }
-.troll-message { min-height: 1.5em; margin: 16px 0 0; color: #64806d; font-size: 12px; font-weight: 500; }
+.troll-message { min-height: 1.5em; margin: 16px 0 0; color: #4f6b59; font-size: 12px; font-weight: 500; }
 .screen-transition-enter-active, .screen-transition-leave-active { transition: opacity 380ms ease, transform 380ms cubic-bezier(.2,.75,.25,1); }
 .screen-transition-enter-from { opacity: 0; transform: translateY(12px) scale(.97); }
 .screen-transition-leave-to { opacity: 0; transform: translateY(-8px) scale(.985); }

@@ -3,6 +3,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import confetti from 'canvas-confetti'
 
 const isReady = ref(false)
+const nameEntry = ref(true)
+const nameInput = ref('')
+const nameError = ref(false)
 const invitation = ref(true)
 const success = ref(false)
 const trolling = ref(0)
@@ -29,12 +32,12 @@ const carExcited = ref(false)
 const carBubbleLocked = ref(false)
 const colors = ['#245344', '#7ea58f', '#dbe8d8', '#f2d7bd', '#fffaf0', '#c9d9cc']
 const leafColors = ['#315e4c', '#667d3e', '#86a888', '#a9c5a5', '#496b48']
-const travelName = ref((new URLSearchParams(window.location.search).get('name') || '').trim().slice(0, 32))
+const travelName = ref('')
 const departureValue = new URLSearchParams(window.location.search).get('date') || new URLSearchParams(window.location.search).get('departure') || ''
 const departureAt = parseDepartureDate(departureValue)
 const countdown = ref(null)
 const carBubbles = ['Đà Lạt ơi!', 'Đi thôi!', 'Lên đường nào!']
-const squirrelMessages = ['Chào bạn!', 'Đà Lạt đang chờ bạn!', 'Đi chơi thôi!']
+const squirrelMessages = ['Chào bạn!', 'Đà Lạt đang chờ bạn!', 'Đi chơi thôi!', 'Hẹn gặp bạn tại Đà Lạt! 💚']
 const trollMessages = ['Chậm quá rồi! 😂', 'Bắt được mình đi!', 'Nút này biết chạy nha!', 'Sóc không cho bấm đâu!', 'VF3 đang chờ bạn kìa!', 'Nút này có 100% khả năng né tránh!', 'Bạn chưa mỏi tay à?', 'Đà Lạt đang gọi tên bạn!']
 const refusalEffects = ['hop', 'spin', 'shrink', 'run', 'pine', 'squirrel', 'car']
 const squirrelSpots = [
@@ -105,6 +108,18 @@ function celebrate(origin = 0.5) {
     colors,
     disableForReducedMotion: true,
   })
+}
+
+function continueToInvitation() {
+  const name = nameInput.value.trim()
+  if (!name) {
+    nameError.value = true
+    return
+  }
+  travelName.value = name.slice(0, 32)
+  nameInput.value = travelName.value
+  nameError.value = false
+  nameEntry.value = false
 }
 
 function handleJoin() {
@@ -686,7 +701,19 @@ onBeforeUnmount(() => {
     </div>
 
     <Transition name="screen-transition" mode="out-in">
-    <section v-if="invitation" key="invitation" class="welcome invitation-screen relative z-10 flex w-full max-w-[590px] flex-col items-center text-center">
+    <section v-if="nameEntry" key="name-entry" class="welcome name-entry-screen relative z-10 flex w-full max-w-[590px] flex-col items-center text-center">
+      <p class="eyebrow reveal reveal-1 mb-3">TRƯỚC KHI BẮT ĐẦU</p>
+      <h1 class="invite-title reveal reveal-2 mb-4">Tụi mình gọi bạn là gì nhỉ?</h1>
+      <p class="description reveal reveal-3 max-w-[420px] text-sm leading-7 sm:text-base">Nhập tên để nhận lời mời riêng từ tụi mình.</p>
+      <form class="name-form reveal reveal-4" @submit.prevent="continueToInvitation">
+        <label class="name-label" for="traveller-name">Tên của bạn</label>
+        <input id="traveller-name" v-model="nameInput" class="name-input" type="text" name="name" autocomplete="given-name" maxlength="32" placeholder="Nhập tên ở đây" required @input="nameError = false" />
+        <p v-if="nameError" class="name-error" role="alert">Nhập tên trước khi tiếp tục nhé.</p>
+        <button class="join-button name-continue" type="submit">Tiếp tục <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+
+    <section v-else-if="invitation" key="invitation" class="welcome invitation-screen relative z-10 flex w-full max-w-[590px] flex-col items-center text-center">
       <p class="eyebrow reveal reveal-1 mb-3">MỘT CHUYẾN ĐI ĐANG CHỜ</p>
       <h1 class="invite-title reveal reveal-2 mb-4">{{ travelName ? `${travelName} ơi, bạn có muốn đi Đà Lạt cùng tụi mình không?` : 'Bạn có muốn đi Đà Lạt cùng tụi mình không?' }}</h1>
       <p class="description invitation-copy reveal reveal-3 max-w-[420px] text-sm leading-7 sm:text-base">Một chuyến đi, bốn người bạn và thật nhiều kỷ niệm.</p>
@@ -726,7 +753,6 @@ onBeforeUnmount(() => {
         </Transition>
         <svg v-if="!isReady" class="cta-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
-      <Transition name="ready-note"><p v-if="isReady" class="ready-message" aria-live="polite">Hẹn gặp bạn tại Đà Lạt! 💚</p></Transition>
     </section>
     </Transition>
     <button v-if="invitation && runawayMode" :key="refusalVisit" class="refuse-button runaway-refusal" :class="[`refusal-effect-${refusalEffect}`, { 'is-leaving': refusalAnimating }]" :style="runawayPosition" type="button" aria-label="Không tham gia" @pointerenter="handleRefusePointerEnter" @pointermove="handleRefusePointerMove" @pointerdown="handleRefusePointerDown" @click="handleRefuseClick">
