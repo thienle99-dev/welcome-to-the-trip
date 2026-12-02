@@ -22,6 +22,10 @@ button { font: inherit; }
 .sky-cloud { transform-box: fill-box; transform-origin: center; }
 .cloud-back { animation: cloud-float 54s ease-in-out infinite alternate; }
 .cloud-front { animation: cloud-float 42s ease-in-out -17s infinite alternate-reverse; }
+.cloud-high { animation: cloud-float 76s ease-in-out -31s infinite alternate; }
+.mist-parallax { transform: translate3d(var(--parallax-far-x, 0px), var(--parallax-y, 0px), 0); transition: transform 650ms ease-out; }
+.mist-stream { transform-box: fill-box; transform-origin: center; animation: mist-breathe 16s ease-in-out infinite; }
+.mist-stream-two { animation-duration: 23s; animation-delay: -9s; }
 .leaf-layer { position: absolute; z-index: 2; inset: 0; display: block; pointer-events: none; }
 .car-track { position: absolute; z-index: 8; left: 0; bottom: max(4px, 1.3vh); width: clamp(190px, 28vw, 350px); pointer-events: none; will-change: transform; animation: car-crossing 24s linear infinite; }
 .car-track::before { content: ""; position: absolute; z-index: -1; left: 2%; bottom: 11%; width: 30%; height: 16%; border-radius: 50%; background: radial-gradient(ellipse, #f8f3e6a6 0%, #f8f3e655 38%, transparent 72%); animation: road-dust 1.8s ease-out infinite; }
@@ -33,6 +37,19 @@ button { font: inherit; }
 .car-wake { position: absolute; z-index: -1; left: 5%; bottom: 39%; width: 14px; height: 14px; fill: #6e8c57; opacity: 0; animation: leaf-wake 2.4s ease-out infinite; }
 .car-wake-two { left: 12%; bottom: 52%; width: 11px; height: 11px; fill: #a3b98b; animation-delay: .8s; }
 .car-wake-three { left: 0; bottom: 34%; width: 9px; height: 9px; fill: #58784d; animation-delay: 1.5s; }
+.squirrel-scene { position: absolute; z-index: 9; width: clamp(58px, 7vw, 82px); pointer-events: none; opacity: 0; transform: translate3d(0, 28px, 0) scale(.9); transform-origin: 50% 100%; }
+.squirrel-visible { animation: squirrel-peek 4.7s ease-in-out both; }
+.squirrel-button { position: relative; display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; filter: drop-shadow(0 4px 5px #173b2e30); }
+.squirrel-button:focus-visible { outline: 2px solid #315e4c; outline-offset: 3px; border-radius: 40%; }
+.squirrel-art { display: block; width: 100%; height: auto; overflow: visible; }
+.squirrel-head { transform-box: fill-box; transform-origin: 55% 80%; transition: transform 220ms ease; }
+.squirrel-tail { transform-box: fill-box; transform-origin: 80% 72%; transition: transform 250ms ease; }
+.squirrel-button:hover .squirrel-head { transform: rotate(-9deg); }
+.squirrel-button:hover .squirrel-tail { animation: tail-flick 550ms ease-in-out infinite alternate; }
+.squirrel-jump .squirrel-art { animation: squirrel-hop 680ms cubic-bezier(.2,.75,.25,1) both; }
+.squirrel-message { position: absolute; z-index: 2; left: 50%; top: -34px; width: max-content; max-width: 165px; padding: 7px 10px; border: 1px solid #ffffffb3; border-radius: 12px 12px 12px 4px; color: #315e4c; background: #fffaf0ed; box-shadow: 0 4px 14px #173b2e20; font-size: 10px; font-weight: 600; white-space: nowrap; animation: bubble-pop 240ms ease-out both; }
+.squirrel-heart-burst { position: absolute; z-index: 3; inset: 3% 5% auto; height: 78%; pointer-events: none; }
+.squirrel-heart-burst svg { position: absolute; left: 50%; top: 52%; width: 15px; height: 15px; fill: currentColor; opacity: 0; animation: heart-pop 780ms var(--heart-delay) cubic-bezier(.15,.75,.25,1) both; }
 .car-bubble { position: absolute; z-index: 2; left: 44%; bottom: 76%; padding: 8px 13px; border: 1px solid #ffffffb3; border-radius: 18px 18px 18px 5px; color: #315e4c; background: #fffaf0e8; box-shadow: 0 5px 16px #244b391a; font-size: 11px; font-weight: 600; white-space: nowrap; animation: bubble-pop 300ms cubic-bezier(.2,.8,.25,1.2) both; }
 .car-bubble::after { content: ""; position: absolute; left: 8px; bottom: -5px; width: 9px; height: 9px; background: #fffaf0; transform: rotate(45deg); }
 .heart-burst { position: absolute; inset: 12% 20% auto; height: 60%; z-index: 3; pointer-events: none; }
@@ -93,13 +110,20 @@ button { font: inherit; }
 @keyframes cloud-float { from { translate: -16px 0; } to { translate: 24px -5px; } }
 @keyframes bubble-pop { from { opacity: 0; scale: .85; translate: 0 5px; } to { opacity: 1; scale: 1; translate: 0 0; } }
 @keyframes heart-pop { 0% { opacity: 0; transform: translate3d(0, 0, 0) scale(.25) rotate(-8deg); } 22% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--heart-x), var(--heart-y), 0) scale(1.05) rotate(14deg); } }
+@keyframes mist-breathe { 0%, 100% { opacity: .18; transform: translate3d(-28px, 0, 0) scaleX(.94); } 50% { opacity: .48; transform: translate3d(28px, -3px, 0) scaleX(1.04); } }
+@keyframes squirrel-peek { 0%, 100% { opacity: 0; transform: translate3d(0, 25px, 0) scale(.88); } 12%, 78% { opacity: 1; transform: translate3d(0, -5px, 0) scale(1); } 23%, 43%, 62% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes squirrel-hop { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0) scale(1); } 35% { transform: translate3d(0, -21px, 0) rotate(-7deg) scale(1.08); } 68% { transform: translate3d(0, 2px, 0) rotate(5deg) scale(.96); } }
+@keyframes tail-flick { from { transform: rotate(-7deg); } to { transform: rotate(11deg); } }
 @media (max-height: 720px) { .welcome { transform: scale(.9); } .check-wrap { margin-bottom: 1rem; } }
 @media (max-width: 640px) { .car-track { width: clamp(170px, 54vw, 235px); bottom: 2px; animation-duration: 19s; } }
-@media (max-width: 640px) { .signpost { left: 7px; bottom: 17vh; width: 74px; } .sign-greeting { left: 9px; bottom: 35vh; font-size: 10px; } .car-bubble { left: 34%; bottom: 78%; font-size: 10px; } .countdown { gap: 6px; padding: 7px 10px; font-size: 9px; } .countdown strong { font-size: 10px; } }
+@media (max-width: 640px) { .signpost { left: 7px; bottom: 17vh; width: 74px; } .sign-greeting { left: 9px; bottom: 35vh; font-size: 10px; } .car-bubble { left: 34%; bottom: 78%; font-size: 10px; } .countdown { gap: 6px; padding: 7px 10px; font-size: 9px; } .countdown strong { font-size: 10px; } .squirrel-scene { width: 56px; } .squirrel-message { top: -30px; max-width: 140px; font-size: 9px; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
   .reveal { animation: none !important; opacity: 1; translate: none; }
   .car-track { animation: none !important; left: auto; right: 4vw; transform: none !important; }
   .car-ride { animation: none !important; }
   .cloud-parallax, .mountain-far, .mountain-mid, .mountain-front { transform: none !important; }
+  .mist-parallax { transform: none !important; }
+  .squirrel-visible { animation: none !important; opacity: 1; transform: none; }
+  .squirrel-button:hover .squirrel-head { transform: none; }
 }

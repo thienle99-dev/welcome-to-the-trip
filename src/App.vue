@@ -7,6 +7,11 @@ const carBump = ref(false)
 const heartBurstId = ref(0)
 const carBubble = ref('')
 const signGreeting = ref(false)
+const squirrelVisible = ref(false)
+const squirrelJump = ref(false)
+const squirrelMessage = ref('')
+const squirrelPosition = ref({ left: '5%', bottom: '4%' })
+const squirrelVisit = ref(0)
 const colors = ['#245344', '#7ea58f', '#dbe8d8', '#f2d7bd', '#fffaf0', '#c9d9cc']
 const leafColors = ['#315e4c', '#667d3e', '#86a888', '#a9c5a5', '#496b48']
 const travelName = ref(new URLSearchParams(window.location.search).get('name')?.trim() || '')
@@ -14,6 +19,19 @@ const departureValue = new URLSearchParams(window.location.search).get('date') |
 const departureAt = parseDepartureDate(departureValue)
 const countdown = ref(null)
 const carBubbles = ['Đà Lạt ơi!', 'Đi thôi!', 'Lên đường nào!']
+const squirrelMessages = ['Chào bạn!', 'Đà Lạt đang chờ bạn!', 'Đi chơi thôi!']
+const squirrelSpots = [
+  { left: '4%', bottom: '4%' },
+  { left: '82%', bottom: '6%' },
+  { left: '11%', bottom: '8%' },
+  { left: '76%', bottom: '3%' },
+]
+const squirrelHearts = [
+  { x: '-20px', y: '-25px', delay: '0ms', color: '#d8878c' },
+  { x: '0px', y: '-39px', delay: '90ms', color: '#edaaa5' },
+  { x: '22px', y: '-23px', delay: '150ms', color: '#c87680' },
+  { x: '10px', y: '-49px', delay: '220ms', color: '#e49aa0' },
+]
 const heartParticles = [
   { x: '-35px', y: '-49px', delay: '0ms', color: '#cf7e79' },
   { x: '-14px', y: '-67px', delay: '70ms', color: '#e4a1a0' },
@@ -101,10 +119,34 @@ function cycleCarBubbles() {
   }, 2600 + Math.random() * 4700)
 }
 
+function scheduleSquirrel() {
+  schedule(() => {
+    squirrelPosition.value = squirrelSpots[Math.floor(Math.random() * squirrelSpots.length)]
+    squirrelVisible.value = true
+    squirrelJump.value = false
+    squirrelMessage.value = ''
+    squirrelVisit.value += 1
+    schedule(() => {
+      squirrelVisible.value = false
+      squirrelMessage.value = ''
+      scheduleSquirrel()
+    }, 4700)
+  }, 15000 + Math.random() * 15000)
+}
+
+function handleSquirrelClick() {
+  squirrelJump.value = false
+  squirrelMessage.value = squirrelMessages[Math.floor(Math.random() * squirrelMessages.length)]
+  schedule(() => { squirrelJump.value = true }, 20)
+  schedule(() => { squirrelJump.value = false }, 760)
+  schedule(() => { squirrelMessage.value = '' }, 2600)
+}
+
 onMounted(() => {
   updateCountdown()
   if (departureAt) countdownInterval = window.setInterval(updateCountdown, 30000)
   cycleCarBubbles()
+  scheduleSquirrel()
   schedule(() => {
     celebrate(0.34)
     schedule(() => celebrate(0.66), 180)
@@ -337,6 +379,9 @@ onBeforeUnmount(() => {
         <g class="sky-cloud cloud-front" fill="#fffdf6" opacity=".44">
           <ellipse cx="890" cy="298" rx="105" ry="17" /><ellipse cx="840" cy="296" rx="42" ry="20" /><ellipse cx="925" cy="286" rx="48" ry="25" />
         </g>
+        <g class="sky-cloud cloud-high" fill="#fffdf8" opacity=".34">
+          <ellipse cx="1240" cy="125" rx="72" ry="15" /><ellipse cx="1205" cy="126" rx="30" ry="17" /><ellipse cx="1266" cy="117" rx="36" ry="21" />
+        </g>
       </g>
       <circle cx="1080" cy="235" r="118" fill="#f8e6c9" opacity=".62" />
       <path class="mountain-far" d="m0 535 130-102 80 45 133-136 149 135 115-105 130 107 134-162 130 145 141-95 118 111 150-81v403H0Z" fill="url(#ridge-back)" opacity=".7" />
@@ -345,6 +390,16 @@ onBeforeUnmount(() => {
         <ellipse cx="278" cy="570" rx="340" ry="24" />
         <ellipse cx="980" cy="515" rx="400" ry="28" />
         <ellipse cx="1360" cy="610" rx="300" ry="22" />
+      </g>
+      <g class="mist-parallax" filter="url(#mist-blur)" fill="#f8fbf3">
+        <g class="mist-stream mist-stream-one" opacity=".32">
+          <ellipse cx="405" cy="637" rx="420" ry="15" />
+          <ellipse cx="1110" cy="620" rx="380" ry="13" />
+        </g>
+        <g class="mist-stream mist-stream-two" opacity=".25">
+          <ellipse cx="180" cy="475" rx="310" ry="11" />
+          <ellipse cx="880" cy="488" rx="360" ry="14" />
+        </g>
       </g>
       <path class="mountain-front" d="M0 690c190-106 332-83 478-33 155 53 268-66 425-45 168 23 273 115 537 29v259H0Z" fill="url(#ridge-front)" />
       <path class="mountain-front" d="M0 714c130-75 271-72 408-28 162 52 277-49 404-29 176 27 304 108 628 8v235H0Z" fill="url(#pines)" opacity=".74" />
@@ -371,6 +426,39 @@ onBeforeUnmount(() => {
         <img src="/vf3-friends.png" alt="Xe VinFast VF3 màu vàng chở bốn người bạn" draggable="false" />
         <span v-if="heartBurstId" :key="heartBurstId" class="heart-burst" aria-hidden="true">
           <svg v-for="(heart, index) in heartParticles" :key="index" viewBox="0 0 24 24" :style="{ '--heart-x': heart.x, '--heart-y': heart.y, '--heart-delay': heart.delay, color: heart.color }"><path d="M12 21s-8-4.7-8-10.1C4 5.4 9 4.3 12 8c3-3.7 8-2.6 8 2.9C20 16.3 12 21 12 21Z" /></svg>
+        </span>
+      </button>
+    </div>
+
+    <div v-if="squirrelVisible" :key="squirrelVisit" class="squirrel-scene squirrel-visible" :style="squirrelPosition">
+      <button class="squirrel-button" :class="{ 'squirrel-jump': squirrelJump }" type="button" aria-label="Chú sóc rừng Đà Lạt — bấm để nhận lời nhắn" @click="handleSquirrelClick">
+        <span v-if="squirrelMessage" class="squirrel-message">{{ squirrelMessage }}</span>
+        <svg class="squirrel-art" viewBox="0 0 100 110" role="img" aria-label="Chú sóc chibi ló đầu sau gốc cây">
+          <g class="squirrel-tail">
+            <path d="M61 79c25 1 37-19 29-39-6-16-25-20-32-8-7 11 3 22 13 17 8-4 5-13-1-15 13 8 10 27-5 31-11 3-21-1-26-8Z" fill="#c9834c" stroke="#855438" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M72 38c8 7 8 17 1 23" fill="none" stroke="#e6ad76" stroke-width="4" stroke-linecap="round" />
+          </g>
+          <ellipse cx="57" cy="78" rx="16" ry="21" fill="#bf7946" stroke="#855438" stroke-width="2.5" />
+          <ellipse cx="60" cy="81" rx="8" ry="12" fill="#f1d1a5" />
+          <g class="squirrel-head">
+            <path d="M39 37c-4-14 4-20 11-11M68 27c9-8 17-2 12 10" fill="#c9834c" stroke="#855438" stroke-width="3" stroke-linecap="round" />
+            <path d="M43 28c0-4 4-5 6-1M72 28c4-3 7 0 5 4" fill="#efb9a2" />
+            <circle cx="59" cy="48" r="24" fill="#c9834c" stroke="#855438" stroke-width="2.5" />
+            <ellipse cx="61" cy="56" rx="15" ry="11" fill="#f5ddb9" />
+            <ellipse cx="52" cy="48" rx="2.5" ry="3.5" fill="#382f2a" />
+            <ellipse cx="68" cy="48" rx="2.5" ry="3.5" fill="#382f2a" />
+            <circle cx="51" cy="47" r=".8" fill="#fff" /><circle cx="67" cy="47" r=".8" fill="#fff" />
+            <path d="M58 55q3-4 6 0-3 4-6 0Z" fill="#805044" />
+            <path d="M59 60q3 3 6 0" fill="none" stroke="#805044" stroke-width="1.6" stroke-linecap="round" />
+            <circle cx="45" cy="56" r="3" fill="#e79b8a" opacity=".7" /><circle cx="76" cy="56" r="3" fill="#e79b8a" opacity=".7" />
+          </g>
+          <path d="M39 71q-8 5-4 12 4 4 10 0M65 92q7 4 11-1" fill="none" stroke="#855438" stroke-width="3" stroke-linecap="round" />
+          <path class="squirrel-tree" d="M3 110V14q11 0 15-10 9 10 19 4v102Z" fill="#79553a" stroke="#5d402e" stroke-width="2" stroke-linejoin="round" />
+          <path d="M11 31q9 5 18-2M8 69q10-4 23 2M16 92q6-3 13 0" fill="none" stroke="#a77a50" stroke-width="2" stroke-linecap="round" />
+          <path d="M4 15q13 3 22-7" fill="none" stroke="#9a704a" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        <span v-if="squirrelJump" class="squirrel-heart-burst" aria-hidden="true">
+          <svg v-for="(heart, index) in squirrelHearts" :key="index" viewBox="0 0 24 24" :style="{ '--heart-x': heart.x, '--heart-y': heart.y, '--heart-delay': heart.delay, color: heart.color }"><path d="M12 21s-8-4.7-8-10.1C4 5.4 9 4.3 12 8c3-3.7 8-2.6 8 2.9C20 16.3 12 21 12 21Z" /></svg>
         </span>
       </button>
     </div>
