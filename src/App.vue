@@ -4,13 +4,49 @@ import confetti from 'canvas-confetti'
 
 const isReady = ref(false)
 const carBump = ref(false)
+const heartBurstId = ref(0)
+const carBubble = ref('')
+const signGreeting = ref(false)
 const colors = ['#245344', '#7ea58f', '#dbe8d8', '#f2d7bd', '#fffaf0', '#c9d9cc']
 const leafColors = ['#315e4c', '#667d3e', '#86a888', '#a9c5a5', '#496b48']
+const travelName = ref(new URLSearchParams(window.location.search).get('name')?.trim() || '')
+const departureValue = new URLSearchParams(window.location.search).get('date') || new URLSearchParams(window.location.search).get('departure') || ''
+const departureAt = parseDepartureDate(departureValue)
+const countdown = ref(null)
+const carBubbles = ['Đà Lạt ơi!', 'Đi thôi!', 'Lên đường nào!']
+const heartParticles = [
+  { x: '-35px', y: '-49px', delay: '0ms', color: '#cf7e79' },
+  { x: '-14px', y: '-67px', delay: '70ms', color: '#e4a1a0' },
+  { x: '12px', y: '-62px', delay: '130ms', color: '#a8676c' },
+  { x: '36px', y: '-45px', delay: '40ms', color: '#d58d8b' },
+  { x: '1px', y: '-82px', delay: '190ms', color: '#bd6972' },
+]
 const scheduled = new Set()
 let leafCanvas
 let leafContext
 let leafFrame = 0
 let removeLeafListeners = () => {}
+let countdownInterval = 0
+
+function parseDepartureDate(value) {
+  if (!value) return null
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+function updateCountdown() {
+  if (!departureAt) return
+  const remaining = departureAt.getTime() - Date.now()
+  if (remaining <= 0) {
+    countdown.value = null
+    return
+  }
+  const minutes = Math.floor(remaining / 60000)
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  const restMinutes = minutes % 60
+  countdown.value = `${days} ngày · ${String(hours).padStart(2, '0')} giờ · ${String(restMinutes).padStart(2, '0')} phút`
+}
 
 function schedule(callback, delay) {
   const timer = window.setTimeout(() => {
@@ -42,11 +78,33 @@ function handleReady() {
 
 function handleCarClick() {
   carBump.value = false
+  heartBurstId.value += 1
+  carBubble.value = 'Đi thôi!'
   schedule(() => { carBump.value = true }, 20)
   schedule(() => { carBump.value = false }, 520)
+  schedule(() => { carBubble.value = '' }, 2200)
+}
+
+function handleSignClick() {
+  signGreeting.value = true
+  confetti({ particleCount: 24, spread: 50, startVelocity: 24, gravity: 0.85, scalar: 0.7, origin: { x: 0.16, y: 0.78 }, colors: leafColors, disableForReducedMotion: true })
+  schedule(() => { signGreeting.value = false }, 2200)
+}
+
+function cycleCarBubbles() {
+  schedule(() => {
+    carBubble.value = carBubbles[Math.floor(Math.random() * carBubbles.length)]
+    schedule(() => {
+      carBubble.value = ''
+      cycleCarBubbles()
+    }, 1900)
+  }, 2600 + Math.random() * 4700)
 }
 
 onMounted(() => {
+  updateCountdown()
+  if (departureAt) countdownInterval = window.setInterval(updateCountdown, 30000)
+  cycleCarBubbles()
   schedule(() => {
     celebrate(0.34)
     schedule(() => celebrate(0.66), 180)
@@ -56,14 +114,16 @@ onMounted(() => {
   leafContext = leafCanvas.getContext('2d', { alpha: true })
   const context = leafContext
   const scene = leafCanvas.parentElement
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const svgLeaf = new Path2D('M 0 -13 C 8 -12 11 -5 0 13 C -11 -5 -8 -12 0 -13 Z')
   const leafStem = new Path2D('M 0 10 C 0 3 0 -4 0 -11')
   const particles = []
-  const ambientCount = 13
+  const ambientCount = reduceMotion ? 0 : 13
   let width = 0
   let height = 0
   let lastTime = 0
   let lastTrail = 0
+  let lastParallax = 0
   let previousPoint = null
 
   function resize() {
@@ -136,6 +196,18 @@ onMounted(() => {
   function handlePointerMove(event) {
     const now = performance.now()
     const point = pointFromEvent(event)
+    if (now - lastParallax > 28) {
+      const bounds = scene.getBoundingClientRect()
+      const shiftX = ((event.clientX - bounds.left) / bounds.width - 0.5) * 12
+      const shiftY = ((event.clientY - bounds.top) / bounds.height - 0.5) * 8
+      scene.style.setProperty('--parallax-far-x', `${shiftX * -0.28}px`)
+      scene.style.setProperty('--parallax-mid-x', `${shiftX * -0.55}px`)
+      scene.style.setProperty('--parallax-front-x', `${shiftX * -0.8}px`)
+      scene.style.setProperty('--parallax-y', `${shiftY * -0.32}px`)
+      scene.style.setProperty('--parallax-mid-y', `${shiftY * -0.22}px`)
+      scene.style.setProperty('--parallax-front-y', `${shiftY * -0.13}px`)
+      lastParallax = now
+    }
     if (event.pointerType === 'touch') {
       addTrail(point.x, point.y, 2)
       previousPoint = point
@@ -153,6 +225,15 @@ onMounted(() => {
     const count = 5 + Math.floor(Math.random() * 4)
     addTrail(point.x, point.y, count, true)
     previousPoint = point
+  }
+
+  function resetParallax() {
+    scene.style.setProperty('--parallax-far-x', '0px')
+    scene.style.setProperty('--parallax-mid-x', '0px')
+    scene.style.setProperty('--parallax-front-x', '0px')
+    scene.style.setProperty('--parallax-y', '0px')
+    scene.style.setProperty('--parallax-mid-y', '0px')
+    scene.style.setProperty('--parallax-front-y', '0px')
   }
 
   function animate(time) {
@@ -195,20 +276,25 @@ onMounted(() => {
 
   resize()
   seedAmbient()
-  leafFrame = window.requestAnimationFrame(animate)
+  if (!reduceMotion) leafFrame = window.requestAnimationFrame(animate)
   window.addEventListener('resize', resize, { passive: true })
-  scene.addEventListener('pointermove', handlePointerMove, { passive: true })
-  scene.addEventListener('pointerdown', handlePointerDown, { passive: true })
+  if (!reduceMotion) {
+    scene.addEventListener('pointermove', handlePointerMove, { passive: true })
+    scene.addEventListener('pointerdown', handlePointerDown, { passive: true })
+    scene.addEventListener('pointerleave', resetParallax, { passive: true })
+  }
   removeLeafListeners = () => {
     window.removeEventListener('resize', resize)
     scene.removeEventListener('pointermove', handlePointerMove)
     scene.removeEventListener('pointerdown', handlePointerDown)
+    scene.removeEventListener('pointerleave', resetParallax)
   }
 })
 
 onBeforeUnmount(() => {
   window.cancelAnimationFrame(leafFrame)
   removeLeafListeners()
+  window.clearInterval(countdownInterval)
   for (const timer of scheduled) window.clearTimeout(timer)
   scheduled.clear()
 })
@@ -244,25 +330,48 @@ onBeforeUnmount(() => {
         <filter id="mist-blur"><feGaussianBlur stdDeviation="18" /></filter>
       </defs>
       <path fill="url(#sky)" d="M0 0h1440v900H0z" />
+      <g class="cloud-parallax">
+        <g class="sky-cloud cloud-back" fill="#fffdf6" opacity=".56">
+          <ellipse cx="275" cy="205" rx="83" ry="20" /><ellipse cx="230" cy="207" rx="35" ry="22" /><ellipse cx="303" cy="195" rx="42" ry="27" />
+        </g>
+        <g class="sky-cloud cloud-front" fill="#fffdf6" opacity=".44">
+          <ellipse cx="890" cy="298" rx="105" ry="17" /><ellipse cx="840" cy="296" rx="42" ry="20" /><ellipse cx="925" cy="286" rx="48" ry="25" />
+        </g>
+      </g>
       <circle cx="1080" cy="235" r="118" fill="#f8e6c9" opacity=".62" />
-      <path d="m0 535 130-102 80 45 133-136 149 135 115-105 130 107 134-162 130 145 141-95 118 111 150-81v403H0Z" fill="url(#ridge-back)" opacity=".7" />
-      <path d="M0 590c170-102 244-57 372-131 133-77 214-60 331 10 118 71 216-65 354-47 130 17 226 93 383 31v447H0Z" fill="url(#ridge-mid)" opacity=".86" />
+      <path class="mountain-far" d="m0 535 130-102 80 45 133-136 149 135 115-105 130 107 134-162 130 145 141-95 118 111 150-81v403H0Z" fill="url(#ridge-back)" opacity=".7" />
+      <path class="mountain-mid" d="M0 590c170-102 244-57 372-131 133-77 214-60 331 10 118 71 216-65 354-47 130 17 226 93 383 31v447H0Z" fill="url(#ridge-mid)" opacity=".86" />
       <g class="mist" filter="url(#mist-blur)" fill="#fffdf5" opacity=".58">
         <ellipse cx="278" cy="570" rx="340" ry="24" />
         <ellipse cx="980" cy="515" rx="400" ry="28" />
         <ellipse cx="1360" cy="610" rx="300" ry="22" />
       </g>
-      <path d="M0 690c190-106 332-83 478-33 155 53 268-66 425-45 168 23 273 115 537 29v259H0Z" fill="url(#ridge-front)" />
-      <path d="M0 714c130-75 271-72 408-28 162 52 277-49 404-29 176 27 304 108 628 8v235H0Z" fill="url(#pines)" opacity=".74" />
+      <path class="mountain-front" d="M0 690c190-106 332-83 478-33 155 53 268-66 425-45 168 23 273 115 537 29v259H0Z" fill="url(#ridge-front)" />
+      <path class="mountain-front" d="M0 714c130-75 271-72 408-28 162 52 277-49 404-29 176 27 304 108 628 8v235H0Z" fill="url(#pines)" opacity=".74" />
     </svg>
     <div class="haze" aria-hidden="true"></div>
 
+    <button class="signpost" type="button" aria-label="Khám phá lời nhắn bí mật ở biển chỉ đường" @click="handleSignClick">
+      <svg viewBox="0 0 130 160" aria-hidden="true">
+        <path class="sign-pole" d="M65 54v101" />
+        <path class="sign-board" d="M9 20h103v48H9l12-24Z" />
+        <path class="sign-edge" d="M14 25h91v38H14l9-19Z" />
+        <text x="56" y="49" text-anchor="middle">Đà Lạt</text>
+        <path class="sign-arrow" d="M77 55h20m-7-7 8 7-8 7" />
+      </svg>
+    </button>
+    <div v-if="signGreeting" class="sign-greeting" aria-hidden="true">Hẹn gặp ở Đà Lạt! 🌲</div>
+
     <div class="car-track">
+      <div v-if="carBubble" class="car-bubble" aria-hidden="true">{{ carBubble }}</div>
       <svg class="car-wake car-wake-one" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C20 4 22 11 12 23 2 11 4 4 12 1Z" /></svg>
       <svg class="car-wake car-wake-two" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C20 4 22 11 12 23 2 11 4 4 12 1Z" /></svg>
       <svg class="car-wake car-wake-three" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C20 4 22 11 12 23 2 11 4 4 12 1Z" /></svg>
       <button class="car-ride" :class="{ 'car-bump': carBump }" type="button" aria-label="Bốn người bạn đang trên đường đến Đà Lạt" @click="handleCarClick">
         <img src="/vf3-friends.png" alt="Xe VinFast VF3 màu vàng chở bốn người bạn" draggable="false" />
+        <span v-if="heartBurstId" :key="heartBurstId" class="heart-burst" aria-hidden="true">
+          <svg v-for="(heart, index) in heartParticles" :key="index" viewBox="0 0 24 24" :style="{ '--heart-x': heart.x, '--heart-y': heart.y, '--heart-delay': heart.delay, color: heart.color }"><path d="M12 21s-8-4.7-8-10.1C4 5.4 9 4.3 12 8c3-3.7 8-2.6 8 2.9C20 16.3 12 21 12 21Z" /></svg>
+        </span>
       </button>
     </div>
 
@@ -274,20 +383,20 @@ onBeforeUnmount(() => {
         </span>
       </div>
 
-      <p class="eyebrow mb-3">MỘT CHUYẾN ĐI ĐANG CHỜ</p>
-      <h1 class="mb-4 text-[1.75rem] font-semibold tracking-[-0.04em] sm:text-[2rem]">Chúc mừng bạn! <span class="inline-block">🎉</span></h1>
-      <p class="intro mb-1 text-sm leading-7 sm:text-base">Bạn đã chính thức tham gia chuyến đi đến</p>
-      <div class="destination-wrap">
+      <p class="eyebrow reveal reveal-1 mb-3">MỘT CHUYẾN ĐI ĐANG CHỜ</p>
+      <h1 class="reveal reveal-2 mb-4 text-[1.75rem] font-semibold tracking-[-0.04em] sm:text-[2rem]">{{ travelName ? `Chúc mừng ${travelName}!` : 'Chúc mừng bạn!' }} <span class="inline-block">🎉</span></h1>
+      <p class="intro reveal reveal-3 mb-1 text-sm leading-7 sm:text-base">Bạn đã chính thức tham gia chuyến đi đến</p>
+      <div class="destination-wrap reveal reveal-4">
         <span class="destination">Đà Lạt</span>
         <svg class="destination-line" viewBox="0 0 220 14" fill="none" aria-hidden="true"><path d="M3 9C54 3 135 3 217 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
       </div>
-      <p class="description mt-5 max-w-[420px] text-sm leading-7 sm:text-base">Thành phố ngàn hoa đang chờ bạn. Hãy cùng nhau tạo nên những kỷ niệm tuyệt vời!</p>
+      <p class="description reveal reveal-5 mt-5 max-w-[420px] text-sm leading-7 sm:text-base">Thành phố ngàn hoa đang chờ bạn. Hãy cùng nhau tạo nên những kỷ niệm tuyệt vời!</p>
+      <p v-if="countdown" class="countdown reveal reveal-6" role="timer"><span>Khởi hành sau</span><strong>{{ countdown }}</strong></p>
 
-      <button class="ready-button mt-8 inline-flex min-h-14 items-center justify-center gap-3 rounded-full px-7 text-sm font-semibold text-cream transition duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine-700 sm:px-8 sm:text-base" @click="handleReady">
+      <button class="ready-button reveal reveal-7 mt-8 inline-flex min-h-14 items-center justify-center gap-3 rounded-full px-7 text-sm font-semibold text-cream transition duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine-700 sm:px-8 sm:text-base" @click="handleReady">
         <span>{{ isReady ? 'Hẹn gặp bạn tại Đà Lạt! 💚' : 'Sẵn sàng lên đường' }}</span>
         <svg v-if="!isReady" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
-      <p class="location mt-8 text-[10px] font-medium uppercase tracking-[.24em]">Đà Lạt · Lâm Đồng · Việt Nam</p>
     </section>
     <div class="grain" aria-hidden="true"></div>
   </main>
