@@ -123,6 +123,13 @@ button { font: inherit; }
 .name-input::placeholder { color: #7d9284; }
 .name-input:focus { border-color: #315e4c; box-shadow: 0 0 0 3px #315e4c24, 0 5px 16px #244b3912; }
 .name-error { margin: 7px 2px 0; color: #8a5148; font-size: 11px; }
+.departure-picker { min-width: 0; margin: 18px 0 0; padding: 0; border: 0; }
+.departure-picker legend { margin: 0 0 9px 3px; color: #456652; font-size: 12px; font-weight: 600; }
+.departure-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.departure-choice { display: flex; min-height: 48px; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; border: 1px solid #91a999; border-radius: 14px; color: #456652; background: #fffaf0b8; font-size: 12px; font-weight: 500; cursor: pointer; transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease; }
+.departure-choice.selected { border-color: #315e4c; color: #214a38; background: #e8f0e8; box-shadow: inset 0 0 0 1px #315e4c48; }
+.departure-choice:focus-within { outline: 2px solid #315e4c; outline-offset: 3px; }
+.departure-choice input { width: 14px; height: 14px; margin: 0; accent-color: #315e4c; }
 .name-continue { width: 100%; min-height: 54px; gap: 10px; margin-top: 17px; }
 .invite-title { max-width: 610px; color: #173b2e; font-size: clamp(1.8rem, 5vw, 2.55rem); font-weight: 600; letter-spacing: -.045em; line-height: 1.22; }
 .invitation-actions { display: flex; width: 100%; max-width: 480px; align-items: center; justify-content: center; gap: 14px; margin-top: 31px; overflow: visible; }

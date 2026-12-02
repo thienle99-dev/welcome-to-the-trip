@@ -6,6 +6,7 @@ const isReady = ref(false)
 const nameEntry = ref(true)
 const nameInput = ref('')
 const nameError = ref(false)
+const dateError = ref(false)
 const invitation = ref(true)
 const success = ref(false)
 const trolling = ref(0)
@@ -34,7 +35,12 @@ const colors = ['#245344', '#7ea58f', '#dbe8d8', '#f2d7bd', '#fffaf0', '#c9d9cc'
 const leafColors = ['#315e4c', '#667d3e', '#86a888', '#a9c5a5', '#496b48']
 const travelName = ref('')
 const departureValue = new URLSearchParams(window.location.search).get('date') || new URLSearchParams(window.location.search).get('departure') || ''
-const departureAt = parseDepartureDate(departureValue)
+const departureOptions = [
+  { value: '2026-12-05', label: '5/12/2026' },
+  { value: '2027-02-21', label: '21/02/2027' },
+]
+const selectedDate = ref(departureOptions.some((option) => option.value === departureValue) ? departureValue : '')
+const departureAt = ref(parseDepartureDate(selectedDate.value))
 const countdown = ref(null)
 const carBubbles = ['Đà Lạt ơi!', 'Đi thôi!', 'Lên đường nào!']
 const squirrelMessages = ['Chào bạn!', 'Đà Lạt đang chờ bạn!', 'Đi chơi thôi!', 'Hẹn gặp bạn tại Đà Lạt! 💚']
@@ -76,8 +82,8 @@ function parseDepartureDate(value) {
 }
 
 function updateCountdown() {
-  if (!departureAt) return
-  const remaining = departureAt.getTime() - Date.now()
+  if (!departureAt.value) return
+  const remaining = departureAt.value.getTime() - Date.now()
   if (remaining <= 0) {
     countdown.value = null
     return
@@ -112,13 +118,17 @@ function celebrate(origin = 0.5) {
 
 function continueToInvitation() {
   const name = nameInput.value.trim()
-  if (!name) {
-    nameError.value = true
-    return
-  }
+  nameError.value = !name
+  dateError.value = !selectedDate.value
+  if (!name || !selectedDate.value) return
   travelName.value = name.slice(0, 32)
   nameInput.value = travelName.value
+  departureAt.value = parseDepartureDate(selectedDate.value)
+  updateCountdown()
+  window.clearInterval(countdownInterval)
+  countdownInterval = window.setInterval(updateCountdown, 30000)
   nameError.value = false
+  dateError.value = false
   nameEntry.value = false
 }
 
@@ -365,7 +375,7 @@ function handleSquirrelClick() {
 onMounted(() => {
   lastPointerPosition = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
   updateCountdown()
-  if (departureAt) countdownInterval = window.setInterval(updateCountdown, 30000)
+  if (departureAt.value) countdownInterval = window.setInterval(updateCountdown, 30000)
   cycleCarBubbles()
   window.addEventListener('resize', repositionRunawayButton, { passive: true })
   window.addEventListener('orientationchange', repositionRunawayButton, { passive: true })
@@ -704,11 +714,21 @@ onBeforeUnmount(() => {
     <section v-if="nameEntry" key="name-entry" class="welcome name-entry-screen relative z-10 flex w-full max-w-[590px] flex-col items-center text-center">
       <p class="eyebrow reveal reveal-1 mb-3">TRƯỚC KHI BẮT ĐẦU</p>
       <h1 class="invite-title reveal reveal-2 mb-4">Tụi mình gọi bạn là gì nhỉ?</h1>
-      <p class="description reveal reveal-3 max-w-[420px] text-sm leading-7 sm:text-base">Nhập tên để nhận lời mời riêng từ tụi mình.</p>
+      <p class="description reveal reveal-3 max-w-[420px] text-sm leading-7 sm:text-base">Nhập tên và chọn ngày khởi hành để nhận lời mời riêng từ tụi mình.</p>
       <form class="name-form reveal reveal-4" @submit.prevent="continueToInvitation">
         <label class="name-label" for="traveller-name">Tên của bạn</label>
-        <input id="traveller-name" v-model="nameInput" class="name-input" type="text" name="name" autocomplete="given-name" maxlength="32" placeholder="Nhập tên ở đây" required @input="nameError = false" />
+        <input id="traveller-name" v-model="nameInput" class="name-input" type="text" name="name" autocomplete="given-name" maxlength="32" placeholder="Nhập tên ở đây" aria-required="true" :aria-invalid="nameError" @input="nameError = false" />
         <p v-if="nameError" class="name-error" role="alert">Nhập tên trước khi tiếp tục nhé.</p>
+        <fieldset class="departure-picker" :aria-invalid="dateError">
+          <legend>Chọn ngày khởi hành</legend>
+          <div class="departure-options">
+            <label v-for="option in departureOptions" :key="option.value" class="departure-choice" :class="{ selected: selectedDate === option.value }">
+              <input v-model="selectedDate" type="radio" name="departure-date" :value="option.value" aria-required="true" @change="dateError = false" />
+              <span>{{ option.label }}</span>
+            </label>
+          </div>
+        </fieldset>
+        <p v-if="dateError" class="name-error" role="alert">Chọn ngày khởi hành trước khi tiếp tục nhé.</p>
         <button class="join-button name-continue" type="submit">Tiếp tục <span aria-hidden="true">→</span></button>
       </form>
     </section>
